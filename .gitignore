@@ -1,0 +1,29 @@
+# Secrets: real API tokens live here only, never committed. chmod 600.
+config.json
+
+# Local data and backend artifacts
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+
+# Editor and OS noise
+.DS_Store
+*.swp
+*.log
+
+# Generated dashboard preview is committed under docs/; runtime exports are not
+exports/

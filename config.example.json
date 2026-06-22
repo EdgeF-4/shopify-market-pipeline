@@ -1,0 +1,20 @@
+{
+  "database_url": "sqlite:///./data/pipeline.db",
+  "base_currency": "USD",
+  "markets": ["US", "DE", "FR", "JP"],
+  "seeds_dir": "./seeds",
+  "api_host": "127.0.0.1",
+  "api_port": 8099,
+  "schedules": {
+    "shopify_orders": 300,
+    "shopify_products": 3600,
+    "ad_platform": 1800,
+    "reviews": 3600
+  },
+  "_secrets_note": "Copy this file to config.json (chmod 600) and put real tokens below. In offline mock mode these are never read.",
+  "secrets": {
+    "shopify_admin_token": "REPLACE_ME_OFFLINE_MOCK_MODE_IGNORES_THIS",
+    "ad_platform_token": "REPLACE_ME_OFFLINE_MOCK_MODE_IGNORES_THIS",
+    "reviews_api_token": "REPLACE_ME_OFFLINE_MOCK_MODE_IGNORES_THIS"
+  }
+}

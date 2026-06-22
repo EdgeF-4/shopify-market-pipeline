@@ -1,0 +1,13 @@
+.git
+.gitignore
+data/
+*.db
+*.sqlite*
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+venv/
+.venv/
+config.json
+*.log
