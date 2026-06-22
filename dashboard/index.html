@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multi-Market Pipeline Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Multi-Market Performance</h1>
+    <p class="sub">Reconciled orders, ad spend, and reviews per market. Values shown in the base currency
+      <span id="base-currency">USD</span>.</p>
+    <p class="meta" id="generated">loading...</p>
+  </header>
+
+  <main>
+    <section aria-label="Totals">
+      <div class="cards" id="totals"></div>
+    </section>
+
+    <section aria-label="Per market">
+      <h2>By market</h2>
+      <div class="cards" id="markets"></div>
+    </section>
+
+    <section aria-label="Per product and day">
+      <h2>Product rows</h2>
+      <p class="sub">Product names are localized per market by the translation cache.</p>
+      <div class="table-wrap">
+        <table id="rows">
+          <thead>
+            <tr>
+              <th>Market</th><th>Product</th><th>SKU</th><th>Date</th>
+              <th class="num">Units</th><th class="num">Orders</th>
+              <th class="num">Revenue (local)</th><th class="num">Revenue (base)</th>
+              <th class="num">Ad spend (base)</th><th class="num">Reviews</th><th class="num">Rating</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p class="meta">Static dashboard. It reads <code>/api/metrics</code> and renders the modeled data. No business logic runs here.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
