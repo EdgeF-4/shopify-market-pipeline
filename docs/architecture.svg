@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="460" viewBox="0 0 1040 460" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <rect width="1040" height="460" fill="#ffffff"/>
+  <text x="28" y="40" font-size="22" font-weight="700" fill="#161b22">Multi-market Shopify data pipeline</text>
+  <text x="28" y="64" font-size="13" fill="#57606a">Raw capture is kept separate from the cleaned model so the pipeline can be re-run safely.</text>
+
+  <!-- Sources -->
+  <text x="28" y="104" font-size="12" font-weight="700" fill="#57606a">SOURCES (mock adapters)</text>
+  <g font-size="12.5" fill="#161b22">
+    <rect x="28" y="116" width="170" height="34" rx="6" fill="#eef2f6" stroke="#cfd7df"/>
+    <text x="40" y="138">Shopify orders</text>
+    <rect x="28" y="158" width="170" height="34" rx="6" fill="#eef2f6" stroke="#cfd7df"/>
+    <text x="40" y="180">Shopify products</text>
+    <rect x="28" y="200" width="170" height="34" rx="6" fill="#eef2f6" stroke="#cfd7df"/>
+    <text x="40" y="222">Ad platform</text>
+    <rect x="28" y="242" width="170" height="34" rx="6" fill="#eef2f6" stroke="#cfd7df"/>
+    <text x="40" y="264">Reviews</text>
+  </g>
+  <text x="40" y="300" font-size="11" fill="#8b949e">each on its own schedule</text>
+  <text x="40" y="316" font-size="11" fill="#8b949e">orders also via webhook</text>
+
+  <!-- Staging -->
+  <rect x="248" y="150" width="190" height="92" rx="8" fill="#ddf4e3" stroke="#3fb950"/>
+  <text x="266" y="176" font-size="13" font-weight="700" fill="#1a7f37">Staging (raw)</text>
+  <text x="266" y="198" font-size="12" fill="#161b22">staging_events</text>
+  <text x="266" y="216" font-size="11" fill="#57606a">upsert on</text>
+  <text x="266" y="230" font-size="11" fill="#57606a">(source, source_key)</text>
+
+  <!-- Transform -->
+  <rect x="488" y="138" width="210" height="160" rx="8" fill="#e7eefc" stroke="#58a6ff"/>
+  <text x="506" y="164" font-size="13" font-weight="700" fill="#0a4ea3">Transform</text>
+  <text x="506" y="186" font-size="12" fill="#161b22">normalize per market</text>
+  <text x="506" y="204" font-size="11" fill="#57606a">FX to base currency</text>
+  <text x="506" y="222" font-size="12" fill="#161b22">reconcile sources</text>
+  <text x="506" y="240" font-size="11" fill="#57606a">join on (market, sku, date)</text>
+  <text x="506" y="258" font-size="12" fill="#161b22">translation cache</text>
+  <text x="506" y="276" font-size="11" fill="#57606a">field never re-translated</text>
+
+  <!-- Modeled -->
+  <rect x="748" y="138" width="180" height="160" rx="8" fill="#fcefd6" stroke="#d29922"/>
+  <text x="766" y="164" font-size="13" font-weight="700" fill="#9a6700">Modeled (clean)</text>
+  <text x="766" y="188" font-size="12" fill="#161b22">fact_sku_market_daily</text>
+  <text x="766" y="206" font-size="11" fill="#57606a">idempotent upsert on</text>
+  <text x="766" y="220" font-size="11" fill="#57606a">(market, sku, date)</text>
+  <text x="766" y="244" font-size="12" fill="#161b22">dim_product</text>
+  <text x="766" y="266" font-size="12" fill="#161b22">translation_cache</text>
+
+  <!-- Read API + dashboard -->
+  <rect x="748" y="330" width="180" height="40" rx="8" fill="#eef2f6" stroke="#cfd7df"/>
+  <text x="766" y="355" font-size="12.5" font-weight="700" fill="#161b22">Read API (JSON)</text>
+  <rect x="748" y="386" width="180" height="40" rx="8" fill="#eef2f6" stroke="#cfd7df"/>
+  <text x="766" y="411" font-size="12.5" font-weight="700" fill="#161b22">Static dashboard</text>
+  <text x="600" y="356" font-size="11" fill="#8b949e">fixed read queries,</text>
+  <text x="600" y="371" font-size="11" fill="#8b949e">no front-end logic</text>
+
+  <!-- Arrows -->
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <g stroke="#57606a" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+    <path d="M198,196 L244,196"/>
+    <path d="M438,196 L484,196"/>
+    <path d="M698,210 L744,210"/>
+    <path d="M838,298 L838,326"/>
+    <path d="M838,370 L838,382"/>
+  </g>
+  <text x="210" y="188" font-size="10.5" fill="#1a7f37">ingest</text>
+</svg>
