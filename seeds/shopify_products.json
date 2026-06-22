@@ -1,0 +1,6 @@
+[
+  {"id": "prod_1001", "sku": "SKU-AURA-01", "title": "Aura Silk Pillowcase", "category": "Bedding", "updated_at": "2026-06-15T10:00:00Z"},
+  {"id": "prod_1002", "sku": "SKU-NOVA-02", "title": "Nova Linen Duvet", "category": "Bedding", "updated_at": "2026-06-15T10:00:00Z"},
+  {"id": "prod_1003", "sku": "SKU-VERT-03", "title": "Vert Bath Towel Set", "category": "Bath", "updated_at": "2026-06-15T10:00:00Z"},
+  {"id": "prod_1004", "sku": "SKU-LUME-04", "title": "Lume Scented Candle", "category": "Home", "updated_at": "2026-06-15T10:00:00Z"}
+]
