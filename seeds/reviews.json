@@ -1,0 +1,10 @@
+[
+  {"id": "rev_001", "sku": "SKU-AURA-01", "market": "US", "rating": 5, "language": "en", "body": "Incredibly soft and cool to sleep on.", "created_at": "2026-06-18T20:00:00Z"},
+  {"id": "rev_002", "sku": "SKU-AURA-01", "market": "DE", "rating": 4, "language": "de", "body": "Sehr angenehm, faellt etwas klein aus.", "created_at": "2026-06-19T09:30:00Z"},
+  {"id": "rev_003", "sku": "SKU-NOVA-02", "market": "US", "rating": 5, "language": "en", "body": "Best duvet we have ever owned.", "created_at": "2026-06-19T12:10:00Z"},
+  {"id": "rev_004", "sku": "SKU-LUME-04", "market": "JP", "rating": 3, "language": "en", "body": "Pleasant scent but fades quickly.", "created_at": "2026-06-19T14:25:00Z"},
+  {"id": "rev_005", "sku": "SKU-VERT-03", "market": "FR", "rating": 4, "language": "fr", "body": "Serviettes douces et tres absorbantes.", "created_at": "2026-06-18T17:40:00Z"},
+  {"id": "rev_006", "sku": "SKU-AURA-01", "market": "US", "rating": 4, "language": "en", "body": "Great quality for the price.", "created_at": "2026-06-19T08:05:00Z"},
+  {"id": "rev_007", "sku": "SKU-NOVA-02", "market": "FR", "rating": 5, "language": "fr", "body": "Couette parfaite, tres chaude.", "created_at": "2026-06-20T21:00:00Z"},
+  {"id": "rev_008", "sku": "SKU-LUME-04", "market": "DE", "rating": 2, "language": "de", "body": "Der Duft ist zu schwach.", "created_at": "2026-06-19T18:15:00Z"}
+]
