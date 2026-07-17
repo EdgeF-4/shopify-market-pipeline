@@ -1,0 +1,20 @@
+[
+  {
+    "id": "demo_review_us",
+    "sku": "SKU-AURA-01",
+    "market": "US",
+    "rating": 5,
+    "language": "en",
+    "body": "Soft and cool to sleep on.",
+    "created_at": "2026-07-01T15:00:00Z"
+  },
+  {
+    "id": "demo_review_de",
+    "sku": "SKU-AURA-01",
+    "market": "DE",
+    "rating": 4,
+    "language": "de",
+    "body": "Angenehm und gut verarbeitet.",
+    "created_at": "2026-07-01T16:00:00Z"
+  }
+]

@@ -1,5 +1,27 @@
 # Shopify Multi-Market Pipeline
 
+## Quickstart: 60-second offline demo
+
+Run the complete ingest, reconciliation, localization, metrics, and replay path
+with Python 3 and the bundled synthetic dataset:
+
+```sh
+./demo.sh
+```
+
+No API keys, packages, containers, or network access are needed. The demo uses
+a disposable SQLite database and removes it when finished. Expected output is:
+
+```text
+[1/4] Capture raw records from four independent source adapters
+[2/4] Normalize currency, reconcile sources, and localize titles
+[3/4] Produce dashboard-ready commercial metrics
+  TOTAL        2      3       116.88         36.20  3.23
+[4/4] Replay the same batch to prove idempotency and cache reuse
+  row counts unchanged: yes
+  new translations:     0
+```
+
 I built this to solve a problem a growing multi-market Shopify brand runs into
 fast: orders, ad spend, and reviews live in different systems that disagree on
 currency, language, identifiers, and timing, and stitching them together by hand

@@ -1,0 +1,22 @@
+[
+  {
+    "market": "US",
+    "sku": "SKU-AURA-01",
+    "date": "2026-07-01",
+    "currency": "USD",
+    "spend": 20.0,
+    "impressions": 1000,
+    "clicks": 50,
+    "updated_at": "2026-07-02T02:00:00Z"
+  },
+  {
+    "market": "DE",
+    "sku": "SKU-AURA-01",
+    "date": "2026-07-01",
+    "currency": "EUR",
+    "spend": 15.0,
+    "impressions": 700,
+    "clicks": 30,
+    "updated_at": "2026-07-02T02:00:00Z"
+  }
+]
