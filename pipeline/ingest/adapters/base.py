@@ -1,8 +1,8 @@
 """Source adapter interface.
 
-A real adapter would call a source HTTP API. These mock adapters read committed
-seed files instead, but return the same record shape, so swapping in a live
-client is a drop in replacement and the rest of the pipeline is unchanged.
+A live adapter would call a source HTTP API. These mock adapters read committed
+seed files and define the record shape expected by the landing worker. Live
+connectors would also need source-specific operational controls.
 
 ``fetch`` returns a list of records, each a dict with:
     source_key         the source's natural id for this entity (str)

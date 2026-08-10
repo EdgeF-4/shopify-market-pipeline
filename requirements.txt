@@ -1,6 +1,7 @@
-# Runtime dependency for the Postgres backend only (the docker compose path).
+# Runtime packages for the Postgres backend only (the docker compose path).
 #
 # The offline demo, the dashboard, the read API, and the full test suite run on
 # the Python standard library alone (sqlite3 + http.server), with zero third
-# party packages. psycopg is needed only when DATABASE_URL points at Postgres.
-psycopg[binary]>=3.1,<4
+# party packages. These exact pins make the container build repeatable.
+psycopg[binary]==3.3.4
+typing-extensions==4.16.0

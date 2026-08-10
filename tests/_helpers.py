@@ -1,5 +1,5 @@
-"""Shared test helpers. Every test runs offline against a temporary sqlite file,
-so the suite needs no network, no container, and no third party packages."""
+"""Shared test helpers. Tests use temporary sqlite files and loopback HTTP, so
+the suite needs no external network, container, or third party packages."""
 from __future__ import annotations
 
 import os
@@ -31,6 +31,8 @@ def fresh_config(db_url: str) -> dict:
         "seeds_dir": SEEDS_DIR,
         "api_host": "127.0.0.1",
         "api_port": 0,
+        "webhook_secret": "test",
+        "max_webhook_bytes": 1024,
         "schedules": {},
     }
 

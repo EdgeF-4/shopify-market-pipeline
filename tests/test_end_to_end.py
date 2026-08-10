@@ -1,6 +1,10 @@
 """Offline end to end: build from seeds, serve, and exercise the API and webhook."""
+import base64
+import hashlib
+import hmac
 import json
 import unittest
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from threading import Thread
@@ -30,17 +34,43 @@ class TestEndToEnd(unittest.TestCase):
 
     def _get(self, path):
         with urllib.request.urlopen(self._url(path), timeout=5) as resp:
-            return resp.status, resp.read()
+            return resp.status, resp.read(), resp.headers
+
+    def _signature(self, body):
+        return base64.b64encode(
+            hmac.new(
+                self.cfg["webhook_secret"].encode("utf-8"),
+                body,
+                hashlib.sha256,
+            ).digest()
+        ).decode("ascii")
+
+    def _post(self, body, *, content_type="application/json", signature=None):
+        headers = {"Content-Type": content_type}
+        if signature is not None:
+            headers["X-Webhook-Hmac-Sha256"] = signature
+        request = urllib.request.Request(
+            self._url("/webhook/orders"),
+            data=body,
+            method="POST",
+            headers=headers,
+        )
+        return urllib.request.urlopen(request, timeout=5)
 
     def test_health(self):
-        status, body = self._get("/api/health")
+        status, body, headers = self._get("/api/health")
         self.assertEqual(status, 200)
         payload = json.loads(body)
         self.assertEqual(payload["status"], "ok")
         self.assertGreater(payload["modeled_rows"], 0)
+        self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(headers["X-Frame-Options"], "DENY")
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertIn("default-src 'self'", headers["Content-Security-Policy"])
+        self.assertNotIn("Python", headers["Server"])
 
     def test_metrics_shape_and_localization(self):
-        status, body = self._get("/api/metrics")
+        status, body, _ = self._get("/api/metrics")
         self.assertEqual(status, 200)
         data = json.loads(body)
         self.assertEqual(data["base_currency"], "USD")
@@ -54,7 +84,7 @@ class TestEndToEnd(unittest.TestCase):
         self.assertIn("Aura Silk Pillowcase", us_titles)
 
     def test_dashboard_is_served(self):
-        status, body = self._get("/")
+        status, body, _ = self._get("/")
         self.assertEqual(status, 200)
         self.assertIn(b"Multi-Market", body)
 
@@ -66,13 +96,8 @@ class TestEndToEnd(unittest.TestCase):
             "updated_at": "2026-06-21T00:00:00Z",
             "line_items": [{"sku": "SKU-AURA-01", "quantity": 1, "price": 39.0}],
         }
-        req = urllib.request.Request(
-            self._url("/webhook/orders"),
-            data=json.dumps(order).encode("utf-8"),
-            method="POST",
-            headers={"Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        body = json.dumps(order).encode("utf-8")
+        with self._post(body, signature=self._signature(body)) as resp:
             self.assertEqual(resp.status, 202)
             self.assertEqual(json.loads(resp.read())["landed"], "ord_e2e_1")
 
@@ -84,6 +109,53 @@ class TestEndToEnd(unittest.TestCase):
         conn.close()
         self.assertIsNotNone(row)
         self.assertEqual(row[0], "webhook")
+
+    def test_order_webhook_rejects_missing_signature(self):
+        body = json.dumps({"id": "unsigned"}).encode("utf-8")
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            self._post(body)
+        self.assertEqual(raised.exception.code, 401)
+
+    def test_order_webhook_rejects_wrong_content_type(self):
+        body = json.dumps({"id": "wrong-content-type"}).encode("utf-8")
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            self._post(body, content_type="text/plain", signature=self._signature(body))
+        self.assertEqual(raised.exception.code, 415)
+
+    def test_order_webhook_rejects_non_object_json(self):
+        body = b"[]"
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            self._post(body, signature=self._signature(body))
+        self.assertEqual(raised.exception.code, 400)
+
+    def test_order_webhook_rejects_oversized_body(self):
+        body = b"x" * (self.cfg["max_webhook_bytes"] + 1)
+        with self.assertRaises(urllib.error.HTTPError) as raised:
+            self._post(body, signature=self._signature(body))
+        self.assertEqual(raised.exception.code, 413)
+
+    def test_order_webhook_is_disabled_without_secret(self):
+        cfg = dict(self.cfg)
+        cfg["webhook_secret"] = None
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), _make_handler(cfg))
+        thread = Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+        port = httpd.server_address[1]
+        body = json.dumps({"id": "disabled"}).encode("utf-8")
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/webhook/orders",
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with self.assertRaises(urllib.error.HTTPError) as raised:
+                urllib.request.urlopen(request, timeout=5)
+            self.assertEqual(raised.exception.code, 503)
+        finally:
+            httpd.shutdown()
+            thread.join(timeout=5)
+            httpd.server_close()
 
 
 if __name__ == "__main__":

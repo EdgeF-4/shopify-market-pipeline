@@ -1,4 +1,4 @@
-"""The core guarantee: ingesting and transforming repeatedly never double writes."""
+"""Repeated sequential ingest and transform runs do not double write rows."""
 import unittest
 
 from tests._helpers import ingest_all, temp_db_url

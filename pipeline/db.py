@@ -3,7 +3,7 @@
 A single thin wrapper presents a uniform API over two backends:
 
 * sqlite3 (standard library) for local runs and the offline test suite
-* psycopg / Postgres for the docker compose production path
+* psycopg / Postgres for the docker compose path
 
 All SQL in this project is authored with '?' placeholders and with
 ``ON CONFLICT (...) DO UPDATE SET col = excluded.col`` upserts, both of which are

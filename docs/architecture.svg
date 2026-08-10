@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="460" viewBox="0 0 1040 460" font-family="Segoe UI, Helvetica, Arial, sans-serif">
   <rect width="1040" height="460" fill="#ffffff"/>
   <text x="28" y="40" font-size="22" font-weight="700" fill="#161b22">Multi-market Shopify data pipeline</text>
-  <text x="28" y="64" font-size="13" fill="#57606a">Raw capture is kept separate from the cleaned model so the pipeline can be re-run safely.</text>
+  <text x="28" y="64" font-size="13" fill="#57606a">Latest source snapshots are kept separate from the modeled tables for safe repeatable transforms.</text>
 
   <!-- Sources -->
   <text x="28" y="104" font-size="12" font-weight="700" fill="#57606a">SOURCES (mock adapters)</text>
@@ -15,12 +15,12 @@
     <rect x="28" y="242" width="170" height="34" rx="6" fill="#eef2f6" stroke="#cfd7df"/>
     <text x="40" y="264">Reviews</text>
   </g>
-  <text x="40" y="300" font-size="11" fill="#8b949e">each on its own schedule</text>
-  <text x="40" y="316" font-size="11" fill="#8b949e">orders also via webhook</text>
+  <text x="40" y="300" font-size="11" fill="#8b949e">cadence metadata included</text>
+  <text x="40" y="316" font-size="11" fill="#8b949e">signed order webhook</text>
 
   <!-- Staging -->
   <rect x="248" y="150" width="190" height="92" rx="8" fill="#ddf4e3" stroke="#3fb950"/>
-  <text x="266" y="176" font-size="13" font-weight="700" fill="#1a7f37">Staging (raw)</text>
+  <text x="266" y="176" font-size="13" font-weight="700" fill="#1a7f37">Staging (latest)</text>
   <text x="266" y="198" font-size="12" fill="#161b22">staging_events</text>
   <text x="266" y="216" font-size="11" fill="#57606a">upsert on</text>
   <text x="266" y="230" font-size="11" fill="#57606a">(source, source_key)</text>
@@ -33,7 +33,7 @@
   <text x="506" y="222" font-size="12" fill="#161b22">reconcile sources</text>
   <text x="506" y="240" font-size="11" fill="#57606a">join on (market, sku, date)</text>
   <text x="506" y="258" font-size="12" fill="#161b22">translation cache</text>
-  <text x="506" y="276" font-size="11" fill="#57606a">field never re-translated</text>
+  <text x="506" y="276" font-size="11" fill="#57606a">unchanged text is cached</text>
 
   <!-- Modeled -->
   <rect x="748" y="138" width="180" height="160" rx="8" fill="#fcefd6" stroke="#d29922"/>
@@ -49,8 +49,8 @@
   <text x="766" y="355" font-size="12.5" font-weight="700" fill="#161b22">Read API (JSON)</text>
   <rect x="748" y="386" width="180" height="40" rx="8" fill="#eef2f6" stroke="#cfd7df"/>
   <text x="766" y="411" font-size="12.5" font-weight="700" fill="#161b22">Static dashboard</text>
-  <text x="600" y="356" font-size="11" fill="#8b949e">fixed read queries,</text>
-  <text x="600" y="371" font-size="11" fill="#8b949e">no front-end logic</text>
+  <text x="600" y="356" font-size="11" fill="#8b949e">modeled rollups,</text>
+  <text x="600" y="371" font-size="11" fill="#8b949e">render-only front end</text>
 
   <!-- Arrows -->
   <defs>

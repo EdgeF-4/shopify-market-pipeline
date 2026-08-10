@@ -3,8 +3,8 @@
 The cache keys on ``(sku, field, target_lang)`` and stores a hash of the source
 text alongside the translation. Before translating, the transform asks the cache:
 if the source text is unchanged (hash matches) the cached value is returned and
-the translator is not called, so the same field is never re-translated. The mock
-translator counts its calls so a test can assert a warm second run does zero work.
+the translator is not called. Changed source text is translated again. The mock
+translator counts calls so a test can assert a warm second run does zero work.
 """
 from __future__ import annotations
 

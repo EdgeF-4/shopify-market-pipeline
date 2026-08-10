@@ -1,3 +1,3 @@
-"""Source adapters. Each adapter pulls raw payloads from one source. In offline
-mock mode they read committed seed files; the interface matches what a real HTTP
-client would return so a live adapter is a drop in replacement."""
+"""Source adapters. The included adapters read committed seed files and return a
+shared internal record shape. A live adapter can target that shape but would also
+need source-specific authentication, pagination, retries, and rate limits."""

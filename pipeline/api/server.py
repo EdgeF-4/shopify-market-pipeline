@@ -8,6 +8,10 @@ staging upsert the scheduled worker uses.
 """
 from __future__ import annotations
 
+import base64
+import errno
+import hashlib
+import hmac
 import json
 import os
 from datetime import datetime, timezone
@@ -28,6 +32,16 @@ _STATIC_FILES = {
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _valid_webhook_hmac(raw: bytes, secret: str, supplied: str | None) -> bool:
+    """Verify a base64 encoded HMAC-SHA256 signature over the exact body."""
+    if not supplied:
+        return False
+    expected = base64.b64encode(
+        hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).digest()
+    ).decode("ascii")
+    return hmac.compare_digest(expected, supplied.strip())
 
 
 def query_metrics(conn, base_currency: str) -> dict:
@@ -128,9 +142,14 @@ def query_metrics(conn, base_currency: str) -> dict:
 def _make_handler(cfg):
     database_url = cfg["database_url"]
     base_currency = cfg["base_currency"]
+    webhook_secret = cfg.get("webhook_secret")
+    max_webhook_bytes = int(cfg.get("max_webhook_bytes", 1_048_576))
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "ShopifyMarketPipeline/1.0"
+
+        def version_string(self):
+            return self.server_version
 
         def log_message(self, *args):
             pass  # quiet by default
@@ -140,8 +159,21 @@ def _make_handler(cfg):
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
+            self._send_security_headers()
             self.end_headers()
             self.wfile.write(body)
+
+        def _send_security_headers(self):
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
+                "connect-src 'self'; form-action 'none'; img-src 'self'; object-src 'none'; "
+                "script-src 'self'; style-src 'self'",
+            )
 
         def _send_static(self, path):
             name, content_type = _STATIC_FILES[path]
@@ -155,6 +187,7 @@ def _make_handler(cfg):
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            self._send_security_headers()
             self.end_headers()
             self.wfile.write(body)
 
@@ -185,23 +218,62 @@ def _make_handler(cfg):
             if path != "/webhook/orders":
                 self._send_json({"error": "not found", "path": path}, 404)
                 return
-            length = int(self.headers.get("Content-Length", 0))
-            raw = self.rfile.read(length) if length else b"{}"
+            if not webhook_secret:
+                self._send_json(
+                    {"error": "webhook disabled; configure SMP_WEBHOOK_SECRET"},
+                    503,
+                )
+                return
+            content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                self._send_json({"error": "content type must be application/json"}, 415)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", ""))
+            except (TypeError, ValueError):
+                self._send_json({"error": "valid Content-Length required"}, 411)
+                return
+            if length < 0:
+                self._send_json({"error": "invalid Content-Length"}, 400)
+                return
+            if length > max_webhook_bytes:
+                self._send_json({"error": "request body too large"}, 413)
+                return
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                self._send_json({"error": "incomplete request body"}, 400)
+                return
+            supplied_hmac = self.headers.get("X-Webhook-Hmac-Sha256")
+            if not _valid_webhook_hmac(raw, str(webhook_secret), supplied_hmac):
+                self._send_json({"error": "invalid webhook signature"}, 401)
+                return
             try:
                 order = json.loads(raw.decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
                 self._send_json({"error": "invalid JSON"}, 400)
                 return
-            if "id" not in order:
+            if not isinstance(order, dict):
+                self._send_json({"error": "order must be a JSON object"}, 400)
+                return
+            order_id = order.get("id")
+            if (
+                isinstance(order_id, bool)
+                or not isinstance(order_id, (str, int))
+                or not str(order_id).strip()
+            ):
                 self._send_json({"error": "order needs an id"}, 400)
+                return
+            market = order.get("market")
+            if market is not None and not isinstance(market, str):
+                self._send_json({"error": "market must be a string"}, 400)
                 return
             conn = connect(database_url)
             try:
                 land(
                     conn,
                     "shopify_orders",
-                    order["id"],
-                    order.get("market"),
+                    str(order_id),
+                    market,
                     order,
                     order.get("updated_at") or order.get("created_at"),
                     "webhook",
@@ -210,7 +282,7 @@ def _make_handler(cfg):
             finally:
                 conn.close()
             self._send_json(
-                {"landed": order["id"], "source": "shopify_orders", "note": "run transform to model it"},
+                {"landed": str(order_id), "source": "shopify_orders", "note": "run transform to model it"},
                 202,
             )
 
@@ -220,9 +292,20 @@ def _make_handler(cfg):
 def serve(cfg) -> None:
     host = cfg.get("api_host", "127.0.0.1")
     port = int(cfg.get("api_port", 8099))
-    httpd = ThreadingHTTPServer((host, port), _make_handler(cfg))
+    try:
+        httpd = ThreadingHTTPServer((host, port), _make_handler(cfg))
+    except OSError as exc:
+        if exc.errno in {errno.EADDRINUSE, errno.EACCES}:
+            raise SystemExit(
+                f"cannot listen on {host}:{port}: {exc.strerror}; "
+                "set SMP_API_PORT to an unused port"
+            ) from exc
+        raise
+    httpd.daemon_threads = True
     print(f"serving on http://{host}:{port}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        httpd.shutdown()
+        pass
+    finally:
+        httpd.server_close()

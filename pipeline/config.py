@@ -1,9 +1,9 @@
 """Configuration loading.
 
 Resolution order (last wins): built in defaults, then config.json if present,
-then a small set of environment variables. Secrets (real API tokens) live only
-in config.json, which is chmod 600 and git ignored. In offline mock mode no
-secrets are read or required.
+then a small set of environment variables. The optional webhook secret can be
+supplied through the environment or a chmod 600, git-ignored config.json. In
+offline mock mode no secret is read or required.
 """
 from __future__ import annotations
 
@@ -19,6 +19,9 @@ DEFAULTS = {
     "seeds_dir": "./seeds",
     "api_host": "127.0.0.1",
     "api_port": 8099,
+    # Webhook ingestion is disabled unless a shared secret is configured.
+    "webhook_secret": None,
+    "max_webhook_bytes": 1_048_576,
     # Per source ingest cadence in seconds. Documented and read by the
     # scheduler. Orders also accept a webhook push, see the API server.
     "schedules": {
@@ -35,6 +38,8 @@ _ENV_KEYS = {
     "SMP_SEEDS_DIR": "seeds_dir",
     "SMP_API_HOST": "api_host",
     "SMP_API_PORT": "api_port",
+    "SMP_WEBHOOK_SECRET": "webhook_secret",
+    "SMP_MAX_WEBHOOK_BYTES": "max_webhook_bytes",
 }
 
 
@@ -51,4 +56,7 @@ def load(path: str | None = None) -> dict:
         if val:
             cfg[cfg_key] = val
     cfg["api_port"] = int(cfg["api_port"])
+    cfg["max_webhook_bytes"] = int(cfg["max_webhook_bytes"])
+    if cfg["max_webhook_bytes"] <= 0:
+        raise ValueError("max_webhook_bytes must be greater than zero")
     return cfg

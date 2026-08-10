@@ -1,9 +1,9 @@
-"""Render docs/dashboard.png from real modeled data.
+"""Render docs/dashboard.png from the modeled seed dataset.
 
 No browser is needed: this builds a throwaway database from the seeds, runs the
 full pipeline, reads the same /api/metrics payload the live dashboard consumes,
-and draws it in the dashboard's dark theme. The numbers shown are the genuine
-modeled output, not mock ups.
+and draws it in the dashboard's dark theme. The numbers come from an executed
+pipeline run rather than hand-authored display values.
 """
 import os
 import sys

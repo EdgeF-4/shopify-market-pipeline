@@ -48,7 +48,7 @@ def ddl_statements(dialect: str) -> list[str]:
             category   TEXT,
             updated_at TEXT NOT NULL
         )""",
-        # Per SKU translation cache: a field is never re-translated.
+        # Per SKU translation cache: unchanged source text is not re-translated.
         """CREATE TABLE IF NOT EXISTS translation_cache (
             sku             TEXT NOT NULL,
             field           TEXT NOT NULL,
