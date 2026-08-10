@@ -92,7 +92,8 @@ async function load() {
     renderMarkets(data);
     renderRows(data);
   } catch (e) {
-    document.getElementById("generated").textContent = "Failed to load metrics: " + e.message;
+    document.getElementById("generated").textContent =
+      "Failed to load metrics: " + e.message + ". Check /api/health, then retry.";
   }
 }
 

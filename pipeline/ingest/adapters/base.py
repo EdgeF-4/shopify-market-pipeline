@@ -28,4 +28,7 @@ class SourceAdapter:
             return json.load(fh)
 
     def fetch(self) -> list[dict]:
-        raise NotImplementedError
+        raise NotImplementedError(
+            "adapter fetch() is not implemented; return validated source envelopes "
+            "before registering this adapter"
+        )

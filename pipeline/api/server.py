@@ -163,6 +163,11 @@ def _make_handler(cfg):
             self.end_headers()
             self.wfile.write(body)
 
+        def _send_problem(self, message, status, next_step, **details):
+            payload = {"error": message, "next": next_step}
+            payload.update(details)
+            self._send_json(payload, status)
+
         def _send_security_headers(self):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -182,7 +187,11 @@ def _make_handler(cfg):
                 with open(full, "rb") as fh:
                     body = fh.read()
             except FileNotFoundError:
-                self._send_json({"error": "not found"}, 404)
+                self._send_problem(
+                    "dashboard asset not found",
+                    404,
+                    "restore the dashboard directory from the checkout and restart the server",
+                )
                 return
             self.send_response(200)
             self.send_header("Content-Type", content_type)
@@ -197,63 +206,124 @@ def _make_handler(cfg):
                 self._send_static(path)
                 return
             if path == "/api/health":
-                conn = connect(database_url)
                 try:
-                    n = conn.fetchone("SELECT COUNT(*) FROM fact_sku_market_daily")[0]
-                finally:
-                    conn.close()
+                    conn = connect(database_url)
+                    try:
+                        n = conn.fetchone("SELECT COUNT(*) FROM fact_sku_market_daily")[0]
+                    finally:
+                        conn.close()
+                except Exception:
+                    self._send_problem(
+                        "database unavailable",
+                        503,
+                        "check DATABASE_URL, run 'python3 -m pipeline.cli init', and retry",
+                    )
+                    return
                 self._send_json({"status": "ok", "modeled_rows": n})
                 return
             if path == "/api/metrics":
-                conn = connect(database_url)
                 try:
-                    self._send_json(query_metrics(conn, base_currency))
-                finally:
-                    conn.close()
+                    conn = connect(database_url)
+                    try:
+                        metrics = query_metrics(conn, base_currency)
+                    finally:
+                        conn.close()
+                except Exception:
+                    self._send_problem(
+                        "metrics database unavailable",
+                        503,
+                        "check DATABASE_URL, run 'python3 -m pipeline.cli all', and retry",
+                    )
+                    return
+                self._send_json(metrics)
                 return
-            self._send_json({"error": "not found", "path": path}, 404)
+            self._send_problem(
+                "route not found",
+                404,
+                "use /, /api/health, /api/metrics, or POST /webhook/orders",
+                path=path,
+            )
 
         def do_POST(self):
             path = self.path.split("?", 1)[0]
             if path != "/webhook/orders":
-                self._send_json({"error": "not found", "path": path}, 404)
+                self._send_problem(
+                    "route not found",
+                    404,
+                    "send order webhooks to /webhook/orders",
+                    path=path,
+                )
                 return
             if not webhook_secret:
-                self._send_json(
-                    {"error": "webhook disabled; configure SMP_WEBHOOK_SECRET"},
+                self._send_problem(
+                    "webhook disabled",
                     503,
+                    "set SMP_WEBHOOK_SECRET in the server environment and restart",
                 )
                 return
             content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
             if content_type != "application/json":
-                self._send_json({"error": "content type must be application/json"}, 415)
+                self._send_problem(
+                    "content type must be application/json",
+                    415,
+                    "set the Content-Type header to application/json and resend the request",
+                )
                 return
             try:
                 length = int(self.headers.get("Content-Length", ""))
             except (TypeError, ValueError):
-                self._send_json({"error": "valid Content-Length required"}, 411)
+                self._send_problem(
+                    "valid Content-Length required",
+                    411,
+                    "send the exact request body length in Content-Length and retry",
+                )
                 return
             if length < 0:
-                self._send_json({"error": "invalid Content-Length"}, 400)
+                self._send_problem(
+                    "invalid Content-Length",
+                    400,
+                    "send a non-negative request body length and retry",
+                )
                 return
             if length > max_webhook_bytes:
-                self._send_json({"error": "request body too large"}, 413)
+                self._send_problem(
+                    "request body too large",
+                    413,
+                    "reduce the payload or raise SMP_MAX_WEBHOOK_BYTES deliberately, then retry",
+                )
                 return
             raw = self.rfile.read(length)
             if len(raw) != length:
-                self._send_json({"error": "incomplete request body"}, 400)
+                self._send_problem(
+                    "incomplete request body",
+                    400,
+                    "resend the complete body using its exact Content-Length",
+                )
                 return
             supplied_hmac = self.headers.get("X-Webhook-Hmac-Sha256")
             if not _valid_webhook_hmac(raw, str(webhook_secret), supplied_hmac):
-                self._send_json({"error": "invalid webhook signature"}, 401)
+                self._send_problem(
+                    "invalid webhook signature",
+                    401,
+                    "sign the exact raw body with SMP_WEBHOOK_SECRET using HMAC-SHA256, "
+                    "base64 encode it, and resend",
+                )
                 return
             try:
                 order = json.loads(raw.decode("utf-8"))
             except (ValueError, UnicodeDecodeError):
-                self._send_json({"error": "invalid JSON"}, 400)
+                self._send_problem(
+                    "invalid JSON",
+                    400,
+                    "send one valid UTF-8 JSON object and recompute the signature",
+                )
                 return
             if not isinstance(order, dict):
-                self._send_json({"error": "order must be a JSON object"}, 400)
+                self._send_problem(
+                    "order must be a JSON object",
+                    400,
+                    "wrap the order fields in one JSON object and recompute the signature",
+                )
                 return
             order_id = order.get("id")
             if (
@@ -261,26 +331,42 @@ def _make_handler(cfg):
                 or not isinstance(order_id, (str, int))
                 or not str(order_id).strip()
             ):
-                self._send_json({"error": "order needs an id"}, 400)
+                self._send_problem(
+                    "order needs a non-empty scalar id",
+                    400,
+                    "add a string or integer id and recompute the signature",
+                )
                 return
             market = order.get("market")
             if market is not None and not isinstance(market, str):
-                self._send_json({"error": "market must be a string"}, 400)
-                return
-            conn = connect(database_url)
-            try:
-                land(
-                    conn,
-                    "shopify_orders",
-                    str(order_id),
-                    market,
-                    order,
-                    order.get("updated_at") or order.get("created_at"),
-                    "webhook",
+                self._send_problem(
+                    "market must be a string",
+                    400,
+                    "send market as a string or omit it, then recompute the signature",
                 )
-                conn.commit()
-            finally:
-                conn.close()
+                return
+            try:
+                conn = connect(database_url)
+                try:
+                    land(
+                        conn,
+                        "shopify_orders",
+                        str(order_id),
+                        market,
+                        order,
+                        order.get("updated_at") or order.get("created_at"),
+                        "webhook",
+                    )
+                    conn.commit()
+                finally:
+                    conn.close()
+            except Exception:
+                self._send_problem(
+                    "order could not be landed",
+                    503,
+                    "check DATABASE_URL and schema readiness, then resend the same signed body",
+                )
+                return
             self._send_json(
                 {"landed": str(order_id), "source": "shopify_orders", "note": "run transform to model it"},
                 202,

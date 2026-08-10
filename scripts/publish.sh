@@ -8,7 +8,7 @@ branch=$(git branch --show-current)
 
 case "$branch" in
   main|master|"")
-    echo "refusing release preflight on a default or detached branch" >&2
+    echo "refusing release preflight on a default or detached branch; switch to a reviewed non-default branch, then rerun" >&2
     exit 1
     ;;
 esac

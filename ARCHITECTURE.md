@@ -30,7 +30,7 @@ static dashboard                 renders JSON, no aggregation
 
 | Stage | Responsibility | Important limit |
 | --- | --- | --- |
-| Ingest | Upsert one JSON source snapshot by natural key | Replaces older state for the same key |
+| Ingest | Atomically upsert one source batch by natural key | Replaces older state for the same key |
 | Transform | Recompute dimensions, facts, and translation cache | Does not prune facts whose natural key disappears |
 | Read API | Query modeled tables and calculate totals, ROAS, and localized titles | Reads the full modeled result set |
 | Dashboard | Render the API payload with safe text nodes | Provides no authentication or tenancy |
@@ -56,6 +56,11 @@ UPDATE`.
 Repeated sequential runs keep row counts stable for unchanged inputs. The suite
 executes that guarantee. Concurrent ingest and transform workers are not load or
 race tested.
+
+Each source is its own transaction boundary. Iteration, envelope validation, or
+SQL failure rolls back that source before an actionable error is returned.
+Sources that committed earlier remain committed. This favors isolated retries
+over a cross-source point-in-time snapshot.
 
 ## Reconciliation
 
@@ -107,6 +112,17 @@ on demand.
 Deployment code would need to call those functions from an external scheduler or
 add a supervised worker.
 
+## Executable contract
+
+`python3 -m pipeline.cli verify` runs the complete seed contract in an isolated
+in-memory SQLite database. It measures row counts, market rollups, retry
+stability, the warm translation cache, and the signed webhook landing primitive.
+It never mutates the configured database.
+
+The command is deliberately stricter than a screenshot or prose example. A seed
+or implementation change must update the public contract and its expected
+evidence together.
+
 ## Webhook boundary
 
 `POST /webhook/orders` is disabled unless `SMP_WEBHOOK_SECRET` is configured.
@@ -129,7 +145,9 @@ The Compose app port binds to host loopback. The app runs as UID 10001 with a
 read-only filesystem, no Linux capabilities, and no-new-privileges.
 
 The database is not published to the host. Its demo credentials are confined to
-the private Compose network and are not production credentials.
+the private Compose network and are not production credentials. Its derived
+image starts as the built-in Postgres UID 70 and omits the unused privilege-drop
+helper, so that helper's Go runtime is not shipped.
 
 ## Components
 
@@ -141,5 +159,6 @@ the private Compose network and are not production credentials.
 | `pipeline/ingest/` | Mock adapters, cadence metadata, and landing worker |
 | `pipeline/transform/` | Normalization, reconciliation, and translations |
 | `pipeline/api/server.py` | Static assets, read endpoints, and signed webhook |
+| `pipeline/verify.py` | Isolated executable README contract |
 | `dashboard/` | Static renderer |
 | `tests/` | Offline unit and end-to-end checks |

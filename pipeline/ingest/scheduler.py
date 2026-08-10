@@ -26,7 +26,10 @@ def all_sources() -> list[str]:
 
 def adapter_for(name: str, seeds_dir: str):
     if name not in SOURCES:
-        raise KeyError(f"unknown source: {name}")
+        choices = ", ".join(sorted(SOURCES))
+        raise ValueError(
+            f"unknown source {name!r}; choose one of {choices}, then rerun ingest"
+        )
     return SOURCES[name](seeds_dir)
 
 

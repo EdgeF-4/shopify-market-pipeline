@@ -9,7 +9,11 @@ WORKDIR /app
 
 # Only the Postgres driver is installed; everything else is the standard library.
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# Use an exact current installer for the build, then remove it from the runtime.
+# The service never installs packages after the image is built.
+RUN python -m pip install --no-cache-dir --upgrade pip==26.2.1 \
+    && python -m pip install --no-cache-dir -r requirements.txt \
+    && python -m pip uninstall --yes pip
 
 RUN groupadd --system --gid 10001 pipeline \
     && useradd --system --uid 10001 --gid pipeline --home-dir /app --shell /usr/sbin/nologin pipeline

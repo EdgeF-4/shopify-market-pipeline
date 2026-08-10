@@ -43,20 +43,68 @@ _ENV_KEYS = {
 }
 
 
+class ConfigurationError(ValueError):
+    """Configuration is invalid and includes a recovery action."""
+
+
+def _positive_int(value, setting: str, *, allow_zero: bool = False) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ConfigurationError(
+            f"{setting} must be an integer, got {value!r}; "
+            f"set {setting} to a valid number and rerun the command"
+        ) from exc
+    minimum = 0 if allow_zero else 1
+    if parsed < minimum:
+        relation = "zero or greater" if allow_zero else "greater than zero"
+        raise ConfigurationError(
+            f"{setting} must be {relation}, got {parsed}; "
+            f"set {setting} to a valid number and rerun the command"
+        )
+    return parsed
+
+
 def load(path: str | None = None) -> dict:
     """Return the merged configuration dict."""
     cfg = json.loads(json.dumps(DEFAULTS))  # deep copy
     path = path or os.environ.get("SMP_CONFIG", "config.json")
     if path and os.path.exists(path):
-        with open(path, encoding="utf-8") as fh:
-            file_cfg = json.load(fh)
+        try:
+            with open(path, encoding="utf-8") as fh:
+                file_cfg = json.load(fh)
+        except json.JSONDecodeError as exc:
+            raise ConfigurationError(
+                f"cannot parse {path} at line {exc.lineno}, column {exc.colno}; "
+                "fix the JSON or point SMP_CONFIG at a valid file, then rerun"
+            ) from exc
+        except OSError as exc:
+            raise ConfigurationError(
+                f"cannot read {path}: {exc.strerror or exc}; "
+                "fix its path or permissions, then rerun"
+            ) from exc
+        if not isinstance(file_cfg, dict):
+            raise ConfigurationError(
+                f"{path} must contain one JSON object; replace its top-level value, then rerun"
+            )
         cfg.update(file_cfg)
     for env_key, cfg_key in _ENV_KEYS.items():
         val = os.environ.get(env_key)
         if val:
             cfg[cfg_key] = val
-    cfg["api_port"] = int(cfg["api_port"])
-    cfg["max_webhook_bytes"] = int(cfg["max_webhook_bytes"])
-    if cfg["max_webhook_bytes"] <= 0:
-        raise ValueError("max_webhook_bytes must be greater than zero")
+    cfg["api_port"] = _positive_int(cfg["api_port"], "SMP_API_PORT")
+    if cfg["api_port"] > 65535:
+        raise ConfigurationError(
+            f"SMP_API_PORT must be at most 65535, got {cfg['api_port']}; "
+            "choose an unused port from 1 to 65535 and rerun"
+        )
+    cfg["max_webhook_bytes"] = _positive_int(
+        cfg["max_webhook_bytes"], "SMP_MAX_WEBHOOK_BYTES"
+    )
+    if not isinstance(cfg.get("markets"), list) or not all(
+        isinstance(market, str) and market.strip() for market in cfg["markets"]
+    ):
+        raise ConfigurationError(
+            "markets must be a list of non-empty strings; fix config.json and rerun"
+        )
     return cfg

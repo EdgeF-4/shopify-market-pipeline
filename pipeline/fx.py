@@ -20,7 +20,13 @@ def to_base(amount: float, currency: str, base_currency: str = "USD") -> float:
     if currency == base_currency:
         return float(amount)
     if currency not in RATES:
-        raise KeyError(f"no FX rate for currency {currency!r}")
+        raise KeyError(
+            f"no FX rate for currency {currency!r}; add a reviewed rate to "
+            "pipeline.fx.RATES or use a supported currency, then rerun"
+        )
     if base_currency not in RATES:
-        raise KeyError(f"no FX rate for base currency {base_currency!r}")
+        raise KeyError(
+            f"no FX rate for base currency {base_currency!r}; add a reviewed rate to "
+            "pipeline.fx.RATES or set SMP_BASE_CURRENCY to a supported currency, then rerun"
+        )
     return float(amount) * (RATES[currency] / RATES[base_currency])

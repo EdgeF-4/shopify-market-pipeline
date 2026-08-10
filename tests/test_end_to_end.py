@@ -8,10 +8,11 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from threading import Thread
+from unittest import mock
 
 from tests._helpers import build_populated, fresh_config, temp_db_url
 from pipeline.api.server import _make_handler
-from pipeline.db import connect
+from pipeline.db import DatabaseConnectionError, connect
 
 
 class TestEndToEnd(unittest.TestCase):
@@ -115,24 +116,41 @@ class TestEndToEnd(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as raised:
             self._post(body)
         self.assertEqual(raised.exception.code, 401)
+        self.assertIn("next", json.loads(raised.exception.read()))
 
     def test_order_webhook_rejects_wrong_content_type(self):
         body = json.dumps({"id": "wrong-content-type"}).encode("utf-8")
         with self.assertRaises(urllib.error.HTTPError) as raised:
             self._post(body, content_type="text/plain", signature=self._signature(body))
         self.assertEqual(raised.exception.code, 415)
+        self.assertIn("next", json.loads(raised.exception.read()))
 
     def test_order_webhook_rejects_non_object_json(self):
         body = b"[]"
         with self.assertRaises(urllib.error.HTTPError) as raised:
             self._post(body, signature=self._signature(body))
         self.assertEqual(raised.exception.code, 400)
+        self.assertIn("next", json.loads(raised.exception.read()))
 
     def test_order_webhook_rejects_oversized_body(self):
         body = b"x" * (self.cfg["max_webhook_bytes"] + 1)
         with self.assertRaises(urllib.error.HTTPError) as raised:
             self._post(body, signature=self._signature(body))
         self.assertEqual(raised.exception.code, 413)
+        self.assertIn("next", json.loads(raised.exception.read()))
+
+    def test_health_reports_unreachable_database_with_next_step(self):
+        with mock.patch(
+            "pipeline.api.server.connect",
+            side_effect=DatabaseConnectionError("unreachable"),
+        ):
+            with self.assertRaises(urllib.error.HTTPError) as raised:
+                self._get("/api/health")
+
+        self.assertEqual(raised.exception.code, 503)
+        payload = json.loads(raised.exception.read())
+        self.assertEqual(payload["error"], "database unavailable")
+        self.assertIn("DATABASE_URL", payload["next"])
 
     def test_order_webhook_is_disabled_without_secret(self):
         cfg = dict(self.cfg)

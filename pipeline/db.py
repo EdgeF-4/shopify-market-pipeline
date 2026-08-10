@@ -19,6 +19,10 @@ import sqlite3
 from contextlib import contextmanager
 
 
+class DatabaseConnectionError(ConnectionError):
+    """The configured database could not be opened."""
+
+
 def is_postgres(url: str) -> bool:
     return url.startswith("postgres://") or url.startswith("postgresql://")
 
@@ -102,16 +106,34 @@ class Connection:
 def connect(database_url: str) -> Connection:
     """Open a connection to the configured backend."""
     if is_postgres(database_url):
-        import psycopg  # imported lazily so the offline path needs no extra deps
+        try:
+            import psycopg  # imported lazily so the offline path needs no extra deps
+        except ImportError as exc:
+            raise DatabaseConnectionError(
+                "the Postgres driver is not installed; run "
+                "'python3 -m pip install -r requirements.txt' or use the default SQLite URL"
+            ) from exc
 
-        raw = psycopg.connect(database_url)
+        try:
+            raw = psycopg.connect(database_url)
+        except Exception as exc:
+            raise DatabaseConnectionError(
+                "the Postgres database is unreachable; check DATABASE_URL and start the "
+                "database service, then rerun the command"
+            ) from exc
         return Connection(raw, "postgres")
 
     path = _sqlite_path(database_url)
-    if path != ":memory:":
-        parent = os.path.dirname(os.path.abspath(path))
-        os.makedirs(parent, exist_ok=True)
-    raw = sqlite3.connect(path)
+    try:
+        if path != ":memory:":
+            parent = os.path.dirname(os.path.abspath(path))
+            os.makedirs(parent, exist_ok=True)
+        raw = sqlite3.connect(path)
+    except (OSError, sqlite3.Error) as exc:
+        raise DatabaseConnectionError(
+            "the SQLite database cannot be opened; set DATABASE_URL to a writable path "
+            "or restore its directory permissions, then rerun the command"
+        ) from exc
     raw.row_factory = sqlite3.Row
     raw.execute("PRAGMA foreign_keys = ON")
     return Connection(raw, "sqlite")
