@@ -1,5 +1,13 @@
 # Shopify Multi-Market Pipeline
 
+I built this as a compact, runnable example of the data plumbing a
+multi-market storefront needs once orders, product catalogues, ad spend, and
+reviews stop agreeing on currency, language, identifiers, and timing.
+
+In 30 seconds: it lands replayable raw events, reconciles them into one daily
+SKU-and-market fact table, caches localization work, and serves the result to a
+small dashboard. The bundled path is synthetic and fully offline.
+
 ## Quickstart: 60-second offline demo
 
 Run the complete ingest, reconciliation, localization, metrics, and replay path
@@ -22,15 +30,9 @@ a disposable SQLite database and removes it when finished. Expected output is:
   new translations:     0
 ```
 
-I built this to solve a problem a growing multi-market Shopify brand runs into
-fast: orders, ad spend, and reviews live in different systems that disagree on
-currency, language, identifiers, and timing, and stitching them together by hand
-breaks the moment a job is retried or a feed is replayed. This project ingests
-every source as raw payloads, reconciles them per market into one clean table
-using idempotent upserts, and serves that table to a small dashboard.
-
-Everything here runs offline. The sources are mock adapters reading committed
-seed data, so there are no API keys, no network calls, and nothing to pay for.
+Everything in the default walkthrough runs offline. The sources are mock
+adapters reading committed seed data, so it needs no account, key, or network
+call.
 
 ![Dashboard preview](docs/dashboard.png)
 
@@ -48,7 +50,14 @@ seed data, so there are no API keys, no network calls, and nothing to pay for.
 
 ## Architecture
 
-![Architecture](docs/architecture.png)
+```text
+orders -----\
+products ----+--> raw staging --> normalize + reconcile --> daily facts
+ad spend ----+         |                  |                     |
+reviews -----/         |                  +--> translation cache|
+                       +--> replayable                          v
+                                                        read API --> dashboard
+```
 
 The full design is in [ARCHITECTURE.md](ARCHITECTURE.md). The short version:
 raw capture (staging) is kept separate from the cleaned model, so the model can
@@ -92,9 +101,9 @@ once. Four choices keep it stable as volume grows:
 
 ## Quickstart with Docker
 
+From a local checkout:
+
 ```sh
-git clone https://github.com/EdgeF-4/shopify-market-pipeline.git
-cd shopify-market-pipeline
 docker compose up --build
 ```
 
@@ -125,6 +134,17 @@ The suite runs on the standard library alone, with no network and no database
 container, so it passes from a clean checkout. It covers currency conversion,
 normalization, reconciliation, the translation cache, the idempotency guarantee,
 and an offline end to end run that serves the API and posts an order webhook.
+
+## Honest limitations
+
+- The committed adapters and payloads are mocks. Real commerce, advertising,
+  review, and translation integrations still need authentication, pagination,
+  rate-limit handling, and provider-specific failure recovery.
+- FX rates are static demonstration data, not a financial source of truth.
+- The local scheduler is a registry and worker example, not a distributed job
+  system with leases, backpressure, or operational alerting.
+- The dashboard is intentionally small. It demonstrates the modeled read path,
+  not a complete analytics product or production access-control layer.
 
 ## API
 

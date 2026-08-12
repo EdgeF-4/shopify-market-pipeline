@@ -1,5 +1,10 @@
 # Secrets: real API tokens live here only, never committed. chmod 600.
 config.json
+.env
+.env.*
+!.env.example
+*.pem
+*.key
 
 # Local data and backend artifacts
 data/
@@ -16,6 +21,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .coverage
+coverage.xml
 htmlcov/
 venv/
 .venv/
