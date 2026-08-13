@@ -44,6 +44,23 @@ def _valid_webhook_hmac(raw: bytes, secret: str, supplied: str | None) -> bool:
     return hmac.compare_digest(expected, supplied.strip())
 
 
+def _listen_failure(exc: OSError, host: str, port: int) -> str:
+    if exc.errno == errno.EADDRINUSE:
+        return (
+            f"cannot listen on {host}:{port}: address already in use; "
+            "Next: set SMP_API_PORT to an unused port and retry"
+        )
+    if exc.errno == errno.EACCES:
+        return (
+            f"cannot listen on {host}:{port}: permission denied; "
+            "Next: choose an allowed unprivileged port or fix bind permissions, then retry"
+        )
+    return (
+        f"cannot listen on {host}:{port}: {type(exc).__name__}; "
+        "Next: check SMP_API_HOST and SMP_API_PORT, then retry"
+    )
+
+
 def query_metrics(conn, base_currency: str) -> dict:
     """Per market roll ups plus enriched product rows, all from the modeled tables."""
     market_rows = conn.fetchall(
@@ -186,12 +203,19 @@ def _make_handler(cfg):
             try:
                 with open(full, "rb") as fh:
                     body = fh.read()
-            except FileNotFoundError:
-                self._send_problem(
-                    "dashboard asset not found",
-                    404,
-                    "restore the dashboard directory from the checkout and restart the server",
-                )
+            except OSError as exc:
+                if isinstance(exc, FileNotFoundError):
+                    self._send_problem(
+                        "dashboard asset not found",
+                        404,
+                        "restore the dashboard directory from the checkout and restart the server",
+                    )
+                else:
+                    self._send_problem(
+                        "dashboard asset could not be read",
+                        503,
+                        "check the dashboard directory permissions, then restart the server and retry",
+                    )
                 return
             self.send_response(200)
             self.send_header("Content-Type", content_type)
@@ -381,12 +405,7 @@ def serve(cfg) -> None:
     try:
         httpd = ThreadingHTTPServer((host, port), _make_handler(cfg))
     except OSError as exc:
-        if exc.errno in {errno.EADDRINUSE, errno.EACCES}:
-            raise SystemExit(
-                f"cannot listen on {host}:{port}: {exc.strerror}; "
-                "set SMP_API_PORT to an unused port"
-            ) from exc
-        raise
+        raise SystemExit(_listen_failure(exc, host, port)) from exc
     httpd.daemon_threads = True
     print(f"serving on http://{host}:{port}")
     try:

@@ -11,11 +11,26 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import matplotlib
-matplotlib.use("Agg")
-from matplotlib import font_manager
-import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch, Rectangle
+try:
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib import font_manager
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyBboxPatch, Rectangle
+
+    from pipeline.db import connect
+    from pipeline.ingest import scheduler, worker
+    from pipeline.schema import migrate
+    from pipeline.transform.run import run_transform
+    from pipeline.api.server import query_metrics
+except Exception as exc:
+    print(
+        f"preview setup failed ({type(exc).__name__}). "
+        "Next: install Matplotlib in the active Python 3 environment, then rerun "
+        "python3 scripts/render_preview.py",
+        file=sys.stderr,
+    )
+    raise SystemExit(1) from None
 
 # Register a Japanese capable font so localized titles render with per glyph
 # fallback (Latin stays DejaVu, CJK falls back to IPAGothic).
@@ -23,16 +38,15 @@ for _fp in ("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",):
     if os.path.exists(_fp):
         try:
             font_manager.fontManager.addfont(_fp)
-        except Exception:
-            pass
+        except Exception as exc:
+            print(
+                "warning: the optional dashboard font could not be loaded "
+                f"({type(exc).__name__}). Next: install a readable CJK font or "
+                "update the preview font path, then rerun this script",
+                file=sys.stderr,
+            )
 matplotlib.rcParams["font.family"] = ["DejaVu Sans", "IPAGothic"]
 matplotlib.rcParams["axes.unicode_minus"] = False
-
-from pipeline.db import connect
-from pipeline.ingest import scheduler, worker
-from pipeline.schema import migrate
-from pipeline.transform.run import run_transform
-from pipeline.api.server import query_metrics
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SEEDS = os.path.join(REPO, "seeds")
@@ -141,5 +155,19 @@ def render(data):
     print("wrote", OUT)
 
 
+def main():
+    try:
+        render(build_metrics())
+    except Exception as exc:
+        print(
+            f"preview rendering failed ({type(exc).__name__}). "
+            "Next: run python3 -m pipeline.cli verify, fix the first reported "
+            "data or filesystem error, then rerun python3 scripts/render_preview.py",
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
 if __name__ == "__main__":
-    render(build_metrics())
+    raise SystemExit(main())

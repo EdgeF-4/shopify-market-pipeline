@@ -89,6 +89,21 @@ class TestEndToEnd(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"Multi-Market", body)
 
+    def test_unreadable_dashboard_asset_returns_recovery_step(self):
+        with mock.patch(
+            "pipeline.api.server.open",
+            side_effect=PermissionError("private file detail"),
+            create=True,
+        ):
+            with self.assertRaises(urllib.error.HTTPError) as raised:
+                self._get("/")
+
+        self.assertEqual(raised.exception.code, 503)
+        payload = json.loads(raised.exception.read())
+        self.assertEqual(payload["error"], "dashboard asset could not be read")
+        self.assertIn("permissions", payload["next"])
+        self.assertNotIn("private file detail", json.dumps(payload))
+
     def test_order_webhook_lands_via_shared_path(self):
         order = {
             "id": "ord_e2e_1",

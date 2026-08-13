@@ -5,7 +5,10 @@ function moneyFmt(currency) {
   try {
     return new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD", maximumFractionDigits: 2 });
   } catch (e) {
-    return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+    throw new Error(
+      "currency " + String(currency) + " cannot be formatted. " +
+      "Next: set SMP_BASE_CURRENCY to a supported ISO 4217 code, rerun the transform, and reload the dashboard"
+    );
   }
 }
 const intFmt = new Intl.NumberFormat("en-US");
